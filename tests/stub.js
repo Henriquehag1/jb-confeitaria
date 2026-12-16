@@ -805,6 +805,17 @@ ${agora ? "window.__AGORA=" + JSON.stringify(agora) + ";" : ""}
       (DB.jb_freela_acesso || []).filter(a => !a.encerrado_em).forEach(a => { a.encerrado_em = new Date(agoraMs()).toISOString(); a.encerrado_por = window.__UID; });
       return { data:null, error:null };
     }
+    if(nome === "jb_fechamento_conferir" || nome === "jb_freela_fechamento_conferir"){
+      if(nome === "jb_freela_fechamento_conferir"){ if(!frPorToken(args.p_token)) return { data:null, error:{ message:"sem acesso", code:"42501" } }; }
+      else { const u = eu(); if(!u || !membro()) return { data:null, error:{ message:"sem acesso", code:"42501" } }; }
+      const ab = DB.jb_contagem.find(x => x.data === args.p_data && x.momento === "abertura");
+      if(!ab) return { data: [], error:null };
+      const acima = (args.p_itens || []).filter(it => {
+        const ia = DB.jb_contagem_item.find(x => x.contagem_id === ab.id && x.produto_id === it.produto_id);
+        return (it.qtd || 0) > (ia ? ia.qtd : 0);
+      }).map(it => ({ produto_id: it.produto_id, nome: ((DB.jb_produto || []).find(p => p.id === it.produto_id) || {}).nome }));
+      return { data: acima, error:null };
+    }
     if(nome === "jb_salvar_contagem"){
       const u = eu(); if(!u || !membro()) return { data:null, error:{ message:"sem acesso", code:"42501" } };
       let c = DB.jb_contagem.find(x => x.data === args.p_data && x.momento === args.p_momento);
