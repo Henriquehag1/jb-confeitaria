@@ -108,6 +108,9 @@ function clienteFreela(real, token, aoTerminar){
       if(!r.error) await carregar();
       return r;
     }
+    if(nome === "jb_fechamento_conferir"){
+      return real.rpc("jb_freela_fechamento_conferir", { p_token: token, p_data: args.p_data, p_itens: args.p_itens });
+    }
     if(nome === "jb_marcar_producao"){
       return real.rpc("jb_freela_marcar", { p_token: token, p_id: args.p_id, p_feito: args.p_feito });
     }

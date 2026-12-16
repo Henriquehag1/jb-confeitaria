@@ -402,6 +402,26 @@ async function salvar(){
     zera.forEach(p => VALORES[p.id] = 0);
   }
 
+  /* Antes de fechar, o banco diz quais produtos ficaram ACIMA do que havia na
+     geladeira hoje (abertura mais reposições). Isso não existe: ou entrou bolo sem
+     reposição registrada, ou a contagem errou (15/12: 12 Nuvem Morango contados,
+     6 de verdade). Quem fecha vê só os nomes, nunca os números. Se a conferência
+     falhar, o fechamento segue: ela ajuda, não pode travar o turno. */
+  if(!repor && MOMENTO === "fechamento"){
+    try{
+      const { data: acima, error: eConf } = await sb.rpc("jb_fechamento_conferir",
+        { p_data: diaDoTurno(), p_itens: LISTA.map(p => ({ produto_id: p.id, qtd: VALORES[p.id] || 0 })) });
+      if(!eConf && Array.isArray(acima) && acima.length){
+        const nomes = acima.map(x => x.nome).join(", ");
+        const ok = confirm("Antes de fechar, conte de novo: " + nomes + ".\n\n" +
+          (acima.length === 1 ? "Esse produto ficou" : "Esses produtos ficaram") +
+          " com mais do que havia na geladeira hoje. Se entrou bolo novo, registre a reposição antes. " +
+          "Se já recontou e está certo, toque em OK para salvar.");
+        if(!ok){ btn.disabled = false; btn.textContent = rotulo; return; }
+      }
+    } catch(_){ /* segue sem a conferência */ }
+  }
+
   try{
     if(repor){
       /* Repondo vai só o que entrou agora; o banco soma ao que já estava e guarda

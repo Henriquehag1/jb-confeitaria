@@ -298,3 +298,18 @@ test("liberar para dias à frente: uma diária em cada dia escolhido e acesso at
   assert.match(await a.texto("#frAcReg"), /2 diárias de R\$ 130,00 registradas \(sex\., 09\/10, sáb\., 10\/10\)/);
   semErros(a); await a.fechar();
 });
+
+test("freela que conta acima do que havia na geladeira recebe o pedido de recontagem (como no 15/12)", async () => {
+  const a = await abrir(null, { ...freelaLogada(), confirmar: false });
+  await a.page.click("#btnFechamento"); await a.espera(300);
+  const inputs = a.page.locator("#countList .step input");
+  await inputs.nth(0).fill("2"); await inputs.nth(1).fill("5"); await inputs.nth(2).fill("8");
+  await a.espera(150);
+  await a.page.click("#btnSalvar"); await a.espera(500);
+  assert.equal(a.confirms.length, 1);
+  assert.match(a.confirms[0], /conte de novo: Pudim\./);
+  const rpcs = await a.log("rpc");
+  assert.equal(rpcs.filter(r => r[1] === "jb_freela_fechamento_conferir").length, 1, "vai pela função da freela, com o token");
+  assert.equal(rpcs.filter(r => r[1] === "jb_freela_salvar").length, 0, "não salvou");
+  semErros(a); await a.fechar();
+});

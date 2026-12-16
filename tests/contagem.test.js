@@ -564,3 +564,50 @@ test("consumo da casa: pede quem levou, grava com o nome e não vira cortesia", 
   assert.deepEqual(r, [{ obs: true, foto: false }, { obs: false, foto: false }, { obs: false, foto: true }]);
   semErros(a); await a.fechar();
 });
+
+test("fechamento acima do que havia na geladeira pede recontagem (só nomes, sem números); cancelar não salva", async () => {
+  const hoje = hojeSP();
+  const a = await abrir("uYas", { db: db => comAbertura(db, hoje), confirmar: false });
+  await a.page.click("#btnFechamento"); await a.espera(300);
+  const inputs = a.page.locator("#countList .step input:not([data-local='freezer'])");
+  await inputs.nth(0).fill("12"); await inputs.nth(1).fill("5"); await inputs.nth(2).fill("6");
+  await a.espera(150);
+  await a.page.click("#btnSalvar"); await a.espera(500);
+  assert.equal(a.confirms.length, 1);
+  assert.match(a.confirms[0], /conte de novo: Brownie Brigadeiro\./);
+  assert.ok(!/\d/.test(a.confirms[0].split("\n\n")[0].replace("conte de novo", "")), "sem número na pergunta");
+  const rpcs = await a.log("rpc");
+  assert.equal(rpcs.filter(r => r[1] === "jb_fechamento_conferir").length, 1);
+  assert.equal(rpcs.filter(r => r[1] === "jb_salvar_contagem").length, 0, "não salvou");
+  assert.equal(await a.tela(), "scCount", "continua na contagem para recontar");
+  semErros(a); await a.fechar();
+});
+
+test("fechamento acima, quem fecha confirma que recontou: salva", async () => {
+  const hoje = hojeSP();
+  const a = await abrir("uYas", { db: db => comAbertura(db, hoje) });
+  await a.page.click("#btnFechamento"); await a.espera(300);
+  const inputs = a.page.locator("#countList .step input:not([data-local='freezer'])");
+  await inputs.nth(0).fill("2"); await inputs.nth(1).fill("21"); await inputs.nth(2).fill("6");
+  await a.espera(150);
+  await a.page.click("#btnSalvar"); await a.espera(500);
+  assert.equal(a.confirms.length, 1);
+  assert.match(a.confirms[0], /Bolo Gelado Supreme/);
+  assert.equal((await a.log("rpc")).filter(r => r[1] === "jb_salvar_contagem").length, 1);
+  assert.equal(await a.tela(), "scFeito");
+  semErros(a); await a.fechar();
+});
+
+test("fechamento normal não pergunta nada; conferência fora do ar não trava o fechamento", async () => {
+  const hoje = hojeSP();
+  const a = await abrir("uYas", { db: db => comAbertura(db, hoje), falha: { "rpc:jb_fechamento_conferir": true } });
+  await a.page.click("#btnFechamento"); await a.espera(300);
+  const inputs = a.page.locator("#countList .step input:not([data-local='freezer'])");
+  await inputs.nth(0).fill("30"); await inputs.nth(1).fill("5"); await inputs.nth(2).fill("6");
+  await a.espera(150);
+  await a.page.click("#btnSalvar"); await a.espera(500);
+  assert.equal(a.confirms.length, 0);
+  assert.equal((await a.log("rpc")).filter(r => r[1] === "jb_salvar_contagem").length, 1);
+  assert.equal(await a.tela(), "scFeito");
+  semErros(a); await a.fechar();
+});
